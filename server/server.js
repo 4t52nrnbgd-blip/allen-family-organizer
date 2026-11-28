@@ -61,6 +61,19 @@ async function getVapidKeys() {
   return { publicKey, privateKey };
 }
 
+// App-wide preferences live in the same settings table as the VAPID keys.
+async function getSetting(key) {
+  const row = await db.get('SELECT value FROM settings WHERE "key" = ?', [key]);
+  return row ? row.value : null;
+}
+
+async function setSetting(key, value) {
+  await db.run(
+    'INSERT INTO settings ("key", value) VALUES (?, ?) ON CONFLICT("key") DO UPDATE SET value = excluded.value',
+    [key, value]
+  );
+}
+
 function todayStr() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -326,7 +339,7 @@ app.post("/api/auth/reset-member-password", requireAuth, ah(async (req, res) => 
 const MEAL_ORDER = { Breakfast: 0, Lunch: 1, Dinner: 2, Snack: 3 };
 
 app.get("/api/overview", requireAuth, ah(async (req, res) => {
-  const [events, tasks, goals, refills, meals, groceries, profile, routines, logs, reminders] =
+  const [events, tasks, goals, refills, meals, groceries, profile, routines, logs, reminders, hidePushCardValue] =
     await Promise.all([
       db.all("SELECT * FROM events ORDER BY date ASC, time ASC"),
       db.all("SELECT * FROM tasks"),
@@ -338,6 +351,7 @@ app.get("/api/overview", requireAuth, ah(async (req, res) => {
       db.all("SELECT * FROM bear_routines ORDER BY created_at ASC"),
       db.all("SELECT * FROM bear_logs ORDER BY date DESC, created_at DESC"),
       db.all("SELECT * FROM bear_reminders ORDER BY date ASC"),
+      getSetting("hide_push_card"),
     ]);
 
   tasks.sort((a, b) =>
@@ -362,7 +376,24 @@ app.get("/api/overview", requireAuth, ah(async (req, res) => {
     bearRoutines: routines.map(mapBearRoutine),
     bearLogs: logs.map(mapBearLog),
     bearReminders: reminders.map(mapBearReminder),
+    settings: { hidePushCard: hidePushCardValue === "1" },
   });
+}));
+
+// ---------------------------------------------------------------------------
+// Settings (app-wide preferences)
+// ---------------------------------------------------------------------------
+
+// hidePushCard: when 1, the "Priority notifications" enable card is not shown
+// on Home (the controls live on the Settings tab either way). Notifications
+// themselves are unaffected — this only hides the card.
+app.post("/api/settings", requireAuth, ah(async (req, res) => {
+  const { hidePushCard } = req.body || {};
+  if (hidePushCard !== 0 && hidePushCard !== 1) {
+    return bad(res, "hidePushCard must be 0 or 1.");
+  }
+  await setSetting("hide_push_card", String(hidePushCard));
+  res.json({ ok: true, settings: { hidePushCard: hidePushCard === 1 } });
 }));
 
 // ---------------------------------------------------------------------------

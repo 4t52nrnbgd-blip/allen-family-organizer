@@ -285,6 +285,43 @@ function renderPushCard() {
   return card;
 }
 
+/* ---------- Settings ---------- */
+// App-wide preferences. Holds the Priority notifications controls (the same
+// card Home shows) plus the toggle that hides that card on Home.
+function renderSettings() {
+  view.appendChild(sectionTitle('Settings'));
+
+  view.appendChild(renderPushCard());
+
+  const card = el('div', 'card');
+  card.appendChild(el('h3', null, 'Home screen'));
+  const wrap = el('label', 'checkbox-row');
+  const cb = document.createElement('input');
+  cb.type = 'checkbox';
+  cb.checked = !(data.settings && data.settings.hidePushCard);
+  wrap.appendChild(cb);
+  wrap.appendChild(document.createTextNode('Show notifications card on Home'));
+  cb.addEventListener('change', async function () {
+    const hidePushCard = cb.checked ? 0 : 1;
+    try {
+      const result = await api('/api/settings', {
+        method: 'POST',
+        body: JSON.stringify({ hidePushCard: hidePushCard }),
+      });
+      if (!data.settings) data.settings = {};
+      data.settings.hidePushCard = !!(result.settings && result.settings.hidePushCard);
+      toast(data.settings.hidePushCard ? 'Notifications card hidden on Home.' : 'Notifications card shown on Home.');
+      render();
+    } catch (e) {
+      cb.checked = !cb.checked; // put the toggle back; nothing was saved
+      toast(e.message, true);
+    }
+  });
+  card.appendChild(wrap);
+  card.appendChild(el('p', 'muted small', 'Hiding the card only removes it from Home. Notifications stay as they are, and you can enable them here any time.'));
+  view.appendChild(card);
+}
+
 /* ---------- shared form builders ---------- */
 function labeledInput(labelText, input) {
   const wrap = document.createElement('div');
@@ -472,6 +509,7 @@ function render() {
   else if (currentTab === 'meals') renderMeals();
   else if (currentTab === 'bear') renderBear();
   else if (currentTab === 'account') renderAccount();
+  else if (currentTab === 'settings') renderSettings();
 }
 
 function sectionTitle(text) { return el('h2', 'section-title', text); }
@@ -521,8 +559,11 @@ function renderHome() {
   }
   view.appendChild(priCard);
 
-  // Push notifications for priority tasks (enable per member).
-  view.appendChild(renderPushCard());
+  // Push notifications for priority tasks (enable per member). The card can
+  // be hidden from the Settings tab; the controls live there either way.
+  if (!(data.settings && data.settings.hidePushCard)) {
+    view.appendChild(renderPushCard());
+  }
 
   // Up next: the next timed event or task, today first, then tomorrow.
   const nowHM = pad(new Date().getHours()) + ':' + pad(new Date().getMinutes());
