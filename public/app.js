@@ -507,6 +507,7 @@ function render() {
   else if (currentTab === 'goals') renderGoals();
   else if (currentTab === 'refills') renderRefills();
   else if (currentTab === 'meals') renderMeals();
+  else if (currentTab === 'groceries') renderGroceries();
   else if (currentTab === 'bear') renderBear();
   else if (currentTab === 'account') renderAccount();
   else if (currentTab === 'settings') renderSettings();
@@ -784,9 +785,9 @@ function renderHome() {
   const grocCard = el('div', 'card');
   grocCard.appendChild(el('h3', null, '🛒 Grocery list'));
   grocCard.appendChild(el('p', null, left + (left === 1 ? ' item' : ' items') + ' left to buy.'));
-  const goMeals = submitBtn('Open Meals & groceries', 'btn-secondary');
+  const goMeals = submitBtn('Open Groceries', 'btn-secondary');
   goMeals.type = 'button';
-  goMeals.addEventListener('click', function () { currentTab = 'meals'; render(); });
+  goMeals.addEventListener('click', function () { currentTab = 'groceries'; render(); });
   grocCard.appendChild(goMeals);
   view.appendChild(grocCard);
 
@@ -1411,7 +1412,7 @@ function renderRefills() {
   view.appendChild(addCard);
 }
 
-/* ---------- Meals & groceries ---------- */
+/* ---------- Meals ---------- */
 const MEAL_TYPES = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
 const MEAL_ORDER = { Breakfast: 0, Lunch: 1, Dinner: 2, Snack: 3 };
 // Breakfast is 0, which is falsy, so (MEAL_ORDER[x] || 3) wrongly ranks it last.
@@ -1487,8 +1488,6 @@ function renderMeals() {
     card.appendChild(mealAddForm(dateStr));
     view.appendChild(card);
   }
-
-  renderGroceries();
 }
 
 function mealAddForm(dateStr) {
@@ -1572,6 +1571,7 @@ function mealEditForm(m) {
   return form;
 }
 
+/* ---------- Groceries ---------- */
 function renderGroceries() {
   view.appendChild(sectionTitle('Grocery list'));
   const card = el('div', 'card');
